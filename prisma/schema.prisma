@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Phase {
+  PRE
+  POST
+}
+
+enum Domain {
+  COMMUNICATION
+  ANXIETY
+  THOUGHT
+  INTERVIEW
+}
+
+enum QType {
+  LIKERT
+  MCQ
+  TEXT
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+  invites      Invite[]
+}
+
+model College {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  code        String       @unique
+  city        String?
+  createdAt   DateTime     @default(now())
+  departments Department[]
+  batches     Batch[]
+}
+
+model Department {
+  id        String    @id @default(cuid())
+  name      String
+  collegeId String
+  college   College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  students  Student[]
+
+  @@unique([collegeId, name])
+}
+
+model Batch {
+  id        String    @id @default(cuid())
+  name      String
+  year      Int
+  collegeId String
+  college   College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  students  Student[]
+  invites   Invite[]
+  createdAt DateTime  @default(now())
+
+  @@unique([collegeId, name])
+}
+
+model Invite {
+  id          String       @id @default(cuid())
+  token       String       @unique
+  label       String?
+  phase       Phase        @default(PRE)
+  batchId     String
+  batch       Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  testId      String? // null → built-in Placement Readiness questionnaire
+  test        Test?        @relation(fields: [testId], references: [id], onDelete: Cascade)
+  active      Boolean      @default(true)
+  expiresAt   DateTime?
+  createdById String?
+  createdBy   Admin?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  assessments Assessment[]
+  attempts    TestAttempt[]
+}
+
+model Test {
+  id          String         @id @default(cuid())
+  title       String
+  description String?
+  durationMin Int?
+  createdAt   DateTime       @default(now())
+  questions   TestQuestion[]
+  invites     Invite[]
+  attempts    TestAttempt[]
+}
+
+model TestQuestion {
+  id           String  @id @default(cuid())
+  testId       String
+  test         Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
+  order        Int
+  type         QType
+  text         String
+  options      Json? // string[] for MCQ
+  correctIndex Int? // 0-based; null → not auto-scored
+  marks        Float   @default(1)
+}
+
+model TestAttempt {
+  id              String   @id @default(cuid())
+  reportToken     String   @unique @default(cuid())
+  testId          String
+  test            Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  inviteId        String?
+  invite          Invite?  @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  consentAt       DateTime
+  startedAt       DateTime
+  submittedAt     DateTime @default(now())
+  durationSec     Int      @default(0)
+  fullscreenExits Int      @default(0)
+  tabSwitches     Int      @default(0)
+  autoSubmitted   Boolean  @default(false)
+  answers         Json // { [questionId]: number | string }
+  earned          Float    @default(0)
+  possible        Float    @default(0)
+  percent         Float?
+}
+
+model Student {
+  id           String       @id @default(cuid())
+  fullName     String
+  email        String
+  phone        String?
+  regNo        String?
+  gender       String?
+  careerGoal   String?
+  targetRole   String?
+  departmentId String
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  batchId      String
+  batch        Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdAt    DateTime     @default(now())
+  assessments  Assessment[]
+  attempts     TestAttempt[]
+
+  @@unique([batchId, email])
+}
+
+model Question {
+  id       Int     @id
+  text     String
+  domain   Domain
+  reversed Boolean @default(false)
+}
+
+model Assessment {
+  id              String    @id @default(cuid())
+  reportToken     String    @unique @default(cuid())
+  studentId       String
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  inviteId        String?
+  invite          Invite?   @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  phase           Phase     @default(PRE)
+  consentAt       DateTime
+  startedAt       DateTime
+  submittedAt     DateTime  @default(now())
+  durationSec     Int       @default(0)
+  fullscreenExits Int       @default(0)
+  tabSwitches     Int       @default(0)
+  autoSubmitted   Boolean   @default(false)
+  answers         Json
+  commScore       Float
+  anxietyScore    Float
+  thoughtScore    Float
+  interviewScore  Float
+  finalScore      Float
+  category        String
+  flagAnxiety     Boolean   @default(false)
+  flagComm        Boolean   @default(false)
+  flagInterview   Boolean   @default(false)
+  flagHighPriority Boolean  @default(false)
+
+  @@unique([studentId, phase])
+}

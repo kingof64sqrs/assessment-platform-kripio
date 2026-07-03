@@ -1,26 +1,261 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-paper: #f5f2ea;
+  --color-paper-deep: #ece7da;
+  --color-card: #fdfcf8;
+  --color-ink: #1b2a38;
+  --color-ink-soft: #4a5c6d;
+  --color-ink-faint: #7d8b98;
+  --color-line: #d9d2c2;
+  --color-line-strong: #b9b0a0;
+
+  --color-accent: #c34f2a;
+  --color-accent-deep: #9c3c1e;
+  --color-teal: #1d6a6a;
+  --color-green: #2f7d5c;
+  --color-amber: #b7791f;
+  --color-red: #b3372b;
+  --color-purple: #8a4fa3;
+  --color-steel: #31567f;
+
+  --font-display: var(--font-fraunces);
+  --font-sans: var(--font-archivo);
+  --font-mono: var(--font-splinemono);
+
+  --shadow-card: 0 1px 2px rgba(27, 42, 56, 0.06), 0 8px 24px -12px rgba(27, 42, 56, 0.18);
+  --shadow-pop: 0 2px 4px rgba(27, 42, 56, 0.08), 0 16px 40px -16px rgba(27, 42, 56, 0.3);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+::selection {
+  background: #c34f2a;
+  color: #fdfcf8;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  background-image: radial-gradient(rgba(27, 42, 56, 0.035) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-display);
+    font-variation-settings: "opsz" 72;
+  }
+
+  .card {
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-ink-faint);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 9px 18px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--color-ink);
+    color: var(--color-card);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #0f1c28;
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-pop);
+  }
+  .btn-accent {
+    background: var(--color-accent);
+    color: #fff;
+  }
+  .btn-accent:hover:not(:disabled) {
+    background: var(--color-accent-deep);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-pop);
+  }
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--color-line-strong);
+    color: var(--color-ink);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--color-ink);
+    background: rgba(27, 42, 56, 0.04);
+  }
+  .btn-sm {
+    padding: 5px 12px;
+    font-size: 12.5px;
+    border-radius: 6px;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    width: 100%;
+    background: #fff;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 14px;
+    color: var(--color-ink);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
+    outline: none;
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 3px rgba(27, 42, 56, 0.12);
+  }
+  .label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+    margin-bottom: 6px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 3px 9px;
+    border-radius: 99px;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+
+  .table-base {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  .table-base th {
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-ink-faint);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--color-line-strong);
+  }
+  .table-base td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+  }
+  .table-base tbody tr:hover {
+    background: rgba(27, 42, 56, 0.025);
+  }
+}
+
+/* Likert option cards in the test flow */
+.likert-option {
+  transition: all 0.14s ease;
+}
+.likert-option:hover {
+  border-color: var(--color-ink);
+  transform: translateX(4px);
+}
+.likert-option.selected {
+  border-color: var(--color-accent);
+  background: #fbeee8;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.anim-rise {
+  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-d1 { animation-delay: 0.06s; }
+.anim-d2 { animation-delay: 0.12s; }
+.anim-d3 { animation-delay: 0.18s; }
+.anim-d4 { animation-delay: 0.24s; }
+
+@keyframes slide-q {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.anim-question {
+  animation: slide-q 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(195, 79, 42, 0.45); }
+  70% { box-shadow: 0 0 0 12px rgba(195, 79, 42, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(195, 79, 42, 0); }
+}
+.pulse-ring {
+  animation: pulse-ring 2s infinite;
+}
+
+/* Print styles for reports */
+@media print {
+  body {
+    background: #fff !important;
+    background-image: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-page {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+  @page {
+    margin: 14mm;
+  }
 }
