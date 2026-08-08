@@ -18,6 +18,8 @@ interface InviteInfo {
   batchName: string;
   collegeName: string;
   departments: { id: string; name: string }[];
+  batches: { id: string; name: string; year: number }[];
+  defaultBatchId: string;
   test: {
     title: string;
     description: string | null;
@@ -42,6 +44,7 @@ export function CustomTestFlow({ invite }: { invite: InviteInfo }) {
   const [profile, setProfile] = useState({
     fullName: "", email: "", phone: "", regNo: "", gender: "",
     departmentId: invite.departments[0]?.id ?? "",
+    batchId: invite.defaultBatchId,
     careerGoal: CAREER_GOALS[0], targetRole: "",
   });
 
@@ -314,7 +317,13 @@ export function CustomTestFlow({ invite }: { invite: InviteInfo }) {
                   {invite.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </div>
-              <div className="sm:col-span-2">
+              <div>
+                <label className="label">Your batch *</label>
+                <select className="select" required value={profile.batchId} onChange={(e) => setProfile({ ...profile, batchId: e.target.value })}>
+                  {invite.batches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+              <div>
                 <label className="label">Career goal *</label>
                 <select className="select" required value={profile.careerGoal} onChange={(e) => setProfile({ ...profile, careerGoal: e.target.value })}>
                   {CAREER_GOALS.map((g) => <option key={g}>{g}</option>)}

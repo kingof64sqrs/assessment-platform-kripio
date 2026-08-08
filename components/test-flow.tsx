@@ -11,6 +11,8 @@ interface InviteInfo {
   batchName: string;
   collegeName: string;
   departments: { id: string; name: string }[];
+  batches: { id: string; name: string; year: number }[];
+  defaultBatchId: string;
 }
 
 const CAREER_GOALS = [
@@ -40,6 +42,7 @@ export function TestFlow({ invite }: { invite: InviteInfo }) {
     regNo: "",
     gender: "",
     departmentId: invite.departments[0]?.id ?? "",
+    batchId: invite.defaultBatchId,
     careerGoal: CAREER_GOALS[0],
     targetRole: "",
   });
@@ -346,6 +349,15 @@ export function TestFlow({ invite }: { invite: InviteInfo }) {
                   onChange={(e) => setProfile({ ...profile, departmentId: e.target.value })}>
                   {invite.departments.map((d) => (
                     <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Your batch *</label>
+                <select className="select" required value={profile.batchId}
+                  onChange={(e) => setProfile({ ...profile, batchId: e.target.value })}>
+                  {invite.batches.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
                 </select>
               </div>

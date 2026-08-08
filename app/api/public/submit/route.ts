@@ -12,6 +12,7 @@ const schema = z.object({
     regNo: z.string().max(40).optional().or(z.literal("")),
     gender: z.string().max(20).optional().or(z.literal("")),
     departmentId: z.string().min(1),
+    batchId: z.string().optional(),
     careerGoal: z.string().max(60),
     targetRole: z.string().max(80).optional().or(z.literal("")),
   }),
@@ -43,6 +44,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid department selection." }, { status: 400 });
   }
 
+  // Student-chosen batch — must belong to the same college as the link.
+  let chosenBatchId = invite.batchId;
+  if (profile.batchId && profile.batchId !== invite.batchId) {
+    const batch = await prisma.batch.findUnique({ where: { id: profile.batchId } });
+    if (!batch || batch.collegeId !== invite.batch.collegeId) {
+      return NextResponse.json({ error: "Invalid batch selection." }, { status: 400 });
+    }
+    chosenBatchId = batch.id;
+  }
+
   // Auto-submitted tests (proctoring violations) may be incomplete —
   // unanswered items are recorded as Neutral (3) so scoring stays defined.
   if (autoSubmitted) {
@@ -62,7 +73,7 @@ export async function POST(req: NextRequest) {
   const email = profile.email.toLowerCase().trim();
 
   const student = await prisma.student.upsert({
-    where: { batchId_email: { batchId: invite.batchId, email } },
+    where: { batchId_email: { batchId: chosenBatchId, email } },
     update: {
       fullName: profile.fullName.trim(),
       phone: profile.phone.trim(),
@@ -81,7 +92,7 @@ export async function POST(req: NextRequest) {
       careerGoal: profile.careerGoal,
       targetRole: profile.targetRole?.trim() || null,
       departmentId: profile.departmentId,
-      batchId: invite.batchId,
+      batchId: chosenBatchId,
     },
   });
 

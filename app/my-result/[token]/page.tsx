@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { PrintButton } from "@/components/print-button";
+import { resolveBand, Band, SectionScores } from "@/lib/bands";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,12 @@ export default async function MyResultPage({
   if (!attempt) notFound();
 
   const hasScore = attempt.possible > 0;
+  const sectionScores = attempt.sectionScores as SectionScores | null;
+  const { band, dominantSection } = resolveBand(
+    attempt.test.bands as Band[] | null,
+    attempt.earned,
+    sectionScores
+  );
 
   return (
     <main className="flex-1 px-4 py-8 grid place-items-center">
@@ -64,8 +71,12 @@ export default async function MyResultPage({
                   <p className="font-display text-[48px] tabular-nums mt-1">
                     {attempt.earned}<span className="text-[22px] text-ink-faint"> / {attempt.possible}</span>
                   </p>
-                  {attempt.percent !== null && (
-                    <p className="text-[14px] font-semibold text-ink-soft">{attempt.percent}%</p>
+                  {band ? (
+                    <p className="font-display text-[20px] text-accent mt-1">{band.label}</p>
+                  ) : (
+                    attempt.percent !== null && (
+                      <p className="text-[14px] font-semibold text-ink-soft">{attempt.percent}%</p>
+                    )
                   )}
                 </>
               ) : (
@@ -78,6 +89,43 @@ export default async function MyResultPage({
                 </>
               )}
             </div>
+
+            {band && (
+              <div className="border border-line rounded-lg p-4 mt-4 bg-card">
+                <p className="kicker mb-1.5">What this means</p>
+                <p className="text-[13.5px] text-ink-soft leading-relaxed whitespace-pre-line">{band.text}</p>
+              </div>
+            )}
+
+            {sectionScores && Object.keys(sectionScores).length > 0 && (
+              <div className="border border-line rounded-lg p-4 mt-4 bg-card">
+                <p className="kicker mb-3">Your Profile Breakdown</p>
+                <div className="space-y-2.5">
+                  {Object.entries(sectionScores).map(([name, s]) => {
+                    const pct = s.possible > 0 ? (s.earned / s.possible) * 100 : 0;
+                    const dominant = name === dominantSection;
+                    return (
+                      <div key={name}>
+                        <div className="flex items-baseline justify-between mb-1">
+                          <p className={`text-[13px] ${dominant ? "font-bold" : "font-medium"}`}>
+                            {name} {dominant && <span className="text-accent text-[11px]">● strongest</span>}
+                          </p>
+                          <p className="font-mono text-[12px] font-bold text-ink-soft">
+                            {s.earned} / {s.possible}
+                          </p>
+                        </div>
+                        <div className="h-2 rounded-full bg-paper-deep overflow-hidden">
+                          <div
+                            className="h-full rounded-full"
+                            style={{ width: `${pct}%`, background: dominant ? "#c34f2a" : "#1d6a6a" }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {attempt.autoSubmitted && (
               <p className="text-[12.5px] text-red font-medium bg-[#f9e9e7] border border-[#dda49d] rounded-md px-3.5 py-2.5 mt-4">

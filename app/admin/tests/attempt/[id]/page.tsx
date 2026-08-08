@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { LIKERT_OPTIONS } from "@/lib/questions";
 import { PrintButton } from "@/components/print-button";
+import { resolveBand, Band, SectionScores } from "@/lib/bands";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,12 @@ export default async function AttemptDetailPage({
 
   const answers = attempt.answers as Record<string, number | string>;
   const violations = attempt.fullscreenExits + attempt.tabSwitches;
+  const sectionScores = attempt.sectionScores as SectionScores | null;
+  const { band, dominantSection } = resolveBand(
+    attempt.test.bands as Band[] | null,
+    attempt.earned,
+    sectionScores
+  );
 
   return (
     <div>
@@ -66,6 +73,33 @@ export default async function AttemptDetailPage({
               </dd>
             </div>
           </dl>
+
+          {(band || (sectionScores && Object.keys(sectionScores).length > 0)) && (
+            <div className="mt-4 grid sm:grid-cols-2 gap-3">
+              {band && (
+                <div className="bg-paper border border-line rounded-lg px-4 py-3">
+                  <p className="kicker !text-[10px] mb-1">Interpretation</p>
+                  <p className="font-display text-[17px] text-accent">{band.label}</p>
+                  <p className="text-[12.5px] text-ink-soft leading-relaxed mt-1 whitespace-pre-line">{band.text}</p>
+                </div>
+              )}
+              {sectionScores && Object.keys(sectionScores).length > 0 && (
+                <div className="bg-paper border border-line rounded-lg px-4 py-3">
+                  <p className="kicker !text-[10px] mb-2">Section Scores</p>
+                  <div className="space-y-1">
+                    {Object.entries(sectionScores).map(([name, s]) => (
+                      <p key={name} className="flex justify-between text-[12.5px]">
+                        <span className={name === dominantSection ? "font-bold" : ""}>
+                          {name} {name === dominantSection ? "●" : ""}
+                        </span>
+                        <span className="font-mono font-bold">{s.earned} / {s.possible}</span>
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </header>
 
         <div className="divide-y divide-line">
@@ -82,19 +116,22 @@ export default async function AttemptDetailPage({
                     {q.type === "MCQ" && (
                       <div className="mt-2 space-y-1">
                         {opts.map((o, i) => {
-                          const isAnswer = Number(raw) === i;
+                          const isAnswer = Number(raw) === i && raw !== "" && raw !== undefined;
                           const isCorrect = q.correctIndex === i;
+                          const isScale = q.correctIndex === null; // scored via optionScores or unscored
                           return (
                             <p
                               key={i}
                               className={`text-[13px] rounded px-2 py-1 inline-block mr-2 ${
-                                isAnswer && isCorrect
-                                  ? "bg-[#e8f2ec] text-green font-bold"
-                                  : isAnswer
-                                    ? "bg-[#f9e9e7] text-red font-bold"
-                                    : isCorrect
-                                      ? "text-green font-semibold"
-                                      : "text-ink-soft"
+                                isAnswer && isScale
+                                  ? "bg-[#e6f0f0] text-teal font-bold"
+                                  : isAnswer && isCorrect
+                                    ? "bg-[#e8f2ec] text-green font-bold"
+                                    : isAnswer
+                                      ? "bg-[#f9e9e7] text-red font-bold"
+                                      : isCorrect
+                                        ? "text-green font-semibold"
+                                        : "text-ink-soft"
                               }`}
                             >
                               {String.fromCharCode(65 + i)}. {o}

@@ -10,6 +10,8 @@ interface QuestionT {
   text: string;
   options: string[] | null;
   correctIndex: number | null;
+  optionScores?: number[] | null;
+  section?: string | null;
   marks: number;
 }
 
@@ -218,9 +220,18 @@ export function QuestionManager({ testId, questions }: { testId: string; questio
                   <span className="badge" style={{ color: meta.color, background: meta.bg, borderColor: meta.border }}>
                     {meta.label}
                   </span>
+                  {q.section && (
+                    <span className="badge" style={{ color: "#4a5c6d", background: "#eef0f0", borderColor: "#c8ccc9" }}>
+                      {q.section}
+                    </span>
+                  )}
                   {q.type === "MCQ" && (
                     <span className="text-[11.5px] text-ink-faint font-mono">
-                      {q.correctIndex !== null ? `Answer: ${String.fromCharCode(65 + q.correctIndex)} · ${q.marks} mark${q.marks === 1 ? "" : "s"}` : "not scored"}
+                      {q.optionScores
+                        ? `scale · values ${q.optionScores.join("/")}`
+                        : q.correctIndex !== null
+                          ? `Answer: ${String.fromCharCode(65 + q.correctIndex)} · ${q.marks} mark${q.marks === 1 ? "" : "s"}`
+                          : "not scored"}
                     </span>
                   )}
                 </div>

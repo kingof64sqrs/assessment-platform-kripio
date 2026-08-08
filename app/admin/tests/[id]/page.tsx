@@ -60,6 +60,8 @@ export default async function TestDetailPage({
           text: q.text,
           options: (q.options as string[] | null) ?? null,
           correctIndex: q.correctIndex,
+          optionScores: (q.optionScores as number[] | null) ?? null,
+          section: q.section,
           marks: q.marks,
         }))}
       />

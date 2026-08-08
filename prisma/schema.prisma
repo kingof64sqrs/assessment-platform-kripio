@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
@@ -26,7 +26,7 @@ enum QType {
 }
 
 model Admin {
-  id           String   @id @default(cuid())
+  id           String   @id @default(cuid()) @map("_id")
   email        String   @unique
   passwordHash String
   name         String
@@ -35,7 +35,7 @@ model Admin {
 }
 
 model College {
-  id          String       @id @default(cuid())
+  id          String       @id @default(cuid()) @map("_id")
   name        String       @unique
   code        String       @unique
   city        String?
@@ -45,7 +45,7 @@ model College {
 }
 
 model Department {
-  id        String    @id @default(cuid())
+  id        String    @id @default(cuid()) @map("_id")
   name      String
   collegeId String
   college   College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
@@ -55,7 +55,7 @@ model Department {
 }
 
 model Batch {
-  id        String    @id @default(cuid())
+  id        String    @id @default(cuid()) @map("_id")
   name      String
   year      Int
   collegeId String
@@ -68,28 +68,32 @@ model Batch {
 }
 
 model Invite {
-  id          String       @id @default(cuid())
-  token       String       @unique
+  id          String        @id @default(cuid()) @map("_id")
+  token       String        @unique
   label       String?
-  phase       Phase        @default(PRE)
+  phase       Phase         @default(PRE)
   batchId     String
-  batch       Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batch       Batch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
   testId      String? // null → built-in Placement Readiness questionnaire
-  test        Test?        @relation(fields: [testId], references: [id], onDelete: Cascade)
-  active      Boolean      @default(true)
+  test        Test?         @relation(fields: [testId], references: [id], onDelete: Cascade)
+  active      Boolean       @default(true)
   expiresAt   DateTime?
   createdById String?
-  createdBy   Admin?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime     @default(now())
+  createdBy   Admin?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
   assessments Assessment[]
   attempts    TestAttempt[]
 }
 
 model Test {
-  id          String         @id @default(cuid())
+  id          String         @id @default(cuid()) @map("_id")
   title       String
   description String?
   durationMin Int?
+  /// Result interpretation bands: [{min,max,label,text,section?}]
+  /// Entries without `section` match the total score; entries with `section`
+  /// are shown for the dominant section (highest section score).
+  bands       Json?
   createdAt   DateTime       @default(now())
   questions   TestQuestion[]
   invites     Invite[]
@@ -97,19 +101,80 @@ model Test {
 }
 
 model TestQuestion {
-  id           String  @id @default(cuid())
+  id           String  @id @default(cuid()) @map("_id")
   testId       String
   test         Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
   order        Int
   type         QType
   text         String
   options      Json? // string[] for MCQ
-  correctIndex Int? // 0-based; null → not auto-scored
+  correctIndex Int? // 0-based; null → not right/wrong scored
+  /// Per-option score values (number[], aligned with options) for scale items —
+  /// e.g. reverse-scored Rosenberg items. Overrides correctIndex scoring.
+  optionScores Json?
+  section      String? // e.g. "Planning", "Assertive Style"
   marks        Float   @default(1)
 }
 
+model Student {
+  id           String        @id @default(cuid()) @map("_id")
+  fullName     String
+  email        String
+  phone        String?
+  regNo        String?
+  gender       String?
+  careerGoal   String?
+  targetRole   String?
+  departmentId String
+  department   Department    @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  batchId      String
+  batch        Batch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdAt    DateTime      @default(now())
+  assessments  Assessment[]
+  attempts     TestAttempt[]
+
+  @@unique([batchId, email])
+}
+
+model Question {
+  id       Int     @id @map("_id")
+  text     String
+  domain   Domain
+  reversed Boolean @default(false)
+}
+
+model Assessment {
+  id               String   @id @default(cuid()) @map("_id")
+  reportToken      String   @unique @default(cuid())
+  studentId        String
+  student          Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  inviteId         String?
+  invite           Invite?  @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  phase            Phase    @default(PRE)
+  consentAt        DateTime
+  startedAt        DateTime
+  submittedAt      DateTime @default(now())
+  durationSec      Int      @default(0)
+  fullscreenExits  Int      @default(0)
+  tabSwitches      Int      @default(0)
+  autoSubmitted    Boolean  @default(false)
+  answers          Json
+  commScore        Float
+  anxietyScore     Float
+  thoughtScore     Float
+  interviewScore   Float
+  finalScore       Float
+  category         String
+  flagAnxiety      Boolean  @default(false)
+  flagComm         Boolean  @default(false)
+  flagInterview    Boolean  @default(false)
+  flagHighPriority Boolean  @default(false)
+
+  @@unique([studentId, phase])
+}
+
 model TestAttempt {
-  id              String   @id @default(cuid())
+  id              String   @id @default(cuid()) @map("_id")
   reportToken     String   @unique @default(cuid())
   testId          String
   test            Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
@@ -128,61 +193,6 @@ model TestAttempt {
   earned          Float    @default(0)
   possible        Float    @default(0)
   percent         Float?
-}
-
-model Student {
-  id           String       @id @default(cuid())
-  fullName     String
-  email        String
-  phone        String?
-  regNo        String?
-  gender       String?
-  careerGoal   String?
-  targetRole   String?
-  departmentId String
-  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Cascade)
-  batchId      String
-  batch        Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  createdAt    DateTime     @default(now())
-  assessments  Assessment[]
-  attempts     TestAttempt[]
-
-  @@unique([batchId, email])
-}
-
-model Question {
-  id       Int     @id
-  text     String
-  domain   Domain
-  reversed Boolean @default(false)
-}
-
-model Assessment {
-  id              String    @id @default(cuid())
-  reportToken     String    @unique @default(cuid())
-  studentId       String
-  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  inviteId        String?
-  invite          Invite?   @relation(fields: [inviteId], references: [id], onDelete: SetNull)
-  phase           Phase     @default(PRE)
-  consentAt       DateTime
-  startedAt       DateTime
-  submittedAt     DateTime  @default(now())
-  durationSec     Int       @default(0)
-  fullscreenExits Int       @default(0)
-  tabSwitches     Int       @default(0)
-  autoSubmitted   Boolean   @default(false)
-  answers         Json
-  commScore       Float
-  anxietyScore    Float
-  thoughtScore    Float
-  interviewScore  Float
-  finalScore      Float
-  category        String
-  flagAnxiety     Boolean   @default(false)
-  flagComm        Boolean   @default(false)
-  flagInterview   Boolean   @default(false)
-  flagHighPriority Boolean  @default(false)
-
-  @@unique([studentId, phase])
+  /// { [section]: { earned, possible } } for tests with sectioned questions
+  sectionScores   Json?
 }

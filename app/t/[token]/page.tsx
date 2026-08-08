@@ -13,7 +13,16 @@ export default async function TestPage({
   const invite = await prisma.invite.findUnique({
     where: { token },
     include: {
-      batch: { include: { college: { include: { departments: true } } } },
+      batch: {
+        include: {
+          college: {
+            include: {
+              departments: true,
+              batches: { orderBy: { name: "asc" } },
+            },
+          },
+        },
+      },
       test: { include: { questions: { orderBy: { order: "asc" } } } },
     },
   });
@@ -41,6 +50,10 @@ export default async function TestPage({
     .map((d) => ({ id: d.id, name: d.name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const batches = invite.batch.college.batches
+    .map((b) => ({ id: b.id, name: b.name, year: b.year }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
   if (invite.test) {
     return (
       <CustomTestFlow
@@ -49,6 +62,8 @@ export default async function TestPage({
           batchName: invite.batch.name,
           collegeName: invite.batch.college.name,
           departments,
+          batches,
+          defaultBatchId: invite.batchId,
           test: {
             title: invite.test.title,
             description: invite.test.description,
@@ -74,6 +89,8 @@ export default async function TestPage({
         batchName: invite.batch.name,
         collegeName: invite.batch.college.name,
         departments,
+        batches,
+        defaultBatchId: invite.batchId,
       }}
     />
   );

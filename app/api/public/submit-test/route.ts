@@ -11,6 +11,7 @@ const schema = z.object({
     regNo: z.string().max(40).optional().or(z.literal("")),
     gender: z.string().max(20).optional().or(z.literal("")),
     departmentId: z.string().min(1),
+    batchId: z.string().optional(),
     careerGoal: z.string().max(60),
     targetRole: z.string().max(80).optional().or(z.literal("")),
   }),
@@ -47,6 +48,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid department selection." }, { status: 400 });
   }
 
+  // Student-chosen batch — must belong to the same college as the link.
+  let chosenBatchId = invite.batchId;
+  if (profile.batchId && profile.batchId !== invite.batchId) {
+    const batch = await prisma.batch.findUnique({ where: { id: profile.batchId } });
+    if (!batch || batch.collegeId !== invite.batch.collegeId) {
+      return NextResponse.json({ error: "Invalid batch selection." }, { status: 400 });
+    }
+    chosenBatchId = batch.id;
+  }
+
   // Completeness: unless auto-submitted, every question needs an answer
   // (TEXT may be blank only on auto-submit).
   if (!autoSubmitted) {
@@ -58,20 +69,46 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Server-side MCQ scoring.
+  // Server-side scoring. Two MCQ modes:
+  //  - correctIndex: right/wrong worth `marks`
+  //  - optionScores: scale items where each option carries its own value
+  //    (supports reverse-scored psychometric items)
   let earned = 0;
   let possible = 0;
+  const sectionScores: Record<string, { earned: number; possible: number }> = {};
+  let hasSections = false;
+
+  const addTo = (section: string | null, e: number, p: number) => {
+    earned += e;
+    possible += p;
+    if (section) {
+      hasSections = true;
+      const s = (sectionScores[section] ??= { earned: 0, possible: 0 });
+      s.earned += e;
+      s.possible += p;
+    }
+  };
+
   for (const q of invite.test.questions) {
-    if (q.type === "MCQ" && q.correctIndex !== null) {
-      possible += q.marks;
-      if (Number(answers[q.id]) === q.correctIndex) earned += q.marks;
+    if (q.type !== "MCQ") continue;
+    const raw = answers[q.id];
+    const optionScores = q.optionScores as number[] | null;
+    if (optionScores && Array.isArray(optionScores)) {
+      const max = Math.max(...optionScores);
+      const val =
+        typeof raw === "number" && raw >= 0 && raw < optionScores.length
+          ? optionScores[raw]
+          : 0;
+      addTo(q.section, val, max);
+    } else if (q.correctIndex !== null) {
+      addTo(q.section, Number(raw) === q.correctIndex ? q.marks : 0, q.marks);
     }
   }
   const percent = possible > 0 ? Math.round((earned / possible) * 1000) / 10 : null;
 
   const email = profile.email.toLowerCase().trim();
   const student = await prisma.student.upsert({
-    where: { batchId_email: { batchId: invite.batchId, email } },
+    where: { batchId_email: { batchId: chosenBatchId, email } },
     update: {
       fullName: profile.fullName.trim(),
       phone: profile.phone.trim(),
@@ -90,7 +127,7 @@ export async function POST(req: NextRequest) {
       careerGoal: profile.careerGoal,
       targetRole: profile.targetRole?.trim() || null,
       departmentId: profile.departmentId,
-      batchId: invite.batchId,
+      batchId: chosenBatchId,
     },
   });
 
@@ -122,6 +159,7 @@ export async function POST(req: NextRequest) {
       earned,
       possible,
       percent,
+      sectionScores: hasSections ? sectionScores : undefined,
     },
   });
 
